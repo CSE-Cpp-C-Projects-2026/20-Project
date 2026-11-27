@@ -1,0 +1,5 @@
+Problem Statement:
+
+       Retail businesses use loyalty programs to reward repeat customers through points, membership tiers, and eligible redemption offers.
+Manual tracking can create incorrect balances and duplicate reward transactions.Develop a menu-driven, console-based C++ application to register 
+customers, define loyalty rules, record purchases, calculate points, redeem rewards, and generate customer engagement reports.
