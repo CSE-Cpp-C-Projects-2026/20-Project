@@ -939,8 +939,8 @@ public:
 
         if(balance + change < 0)
         {
-            cout << "Insufficient points for this adjustment!" << endl;
-            cout << "Available Points: " << balance << endl;
+            cout<<"Insufficient points for this adjustment!"<<endl;
+            cout<<"Available Points: "<<balance<<endl;
             return;
         }
 
