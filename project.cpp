@@ -2,6 +2,7 @@
 #include<fstream>
 using namespace std;
 class Purchase;
+class Redemption;
 class Customer{
    int customerID;
    string name;
@@ -12,6 +13,7 @@ class Customer{
           
    public:
    friend class Purchase;
+   friend class Redemption;
    void registerCustomer()
    {
     cout<<"Enter Customer ID: ";
@@ -42,11 +44,31 @@ class Customer{
     cin.ignore();
     cout<<"Enter the name of the Customer: ";
     getline(cin, name);
+    if(name.empty())
+    {
+    cout<<"Name cannot be blank!"<<endl;
+    return;
+    }
+    if(customerID<=0)
+    {
+    cout<<"Invalid Customer ID!"<<endl;
+    return;
+    } 
     cout<<"Enter MobileNo of the Customer: ";
     cin>>mobileNo;
+    if(mobileNo<=0)
+    {
+    cout<<"Invalid Mobile Number!"<<endl;
+    return;
+    }
     cin.ignore();
     cout<<"Enter the date: ";
     getline(cin, joiningDate);
+    if(joiningDate.empty())
+    {
+    cout<<"Joining date cannot be blank!"<<endl;
+    return;
+    }
     membershipTier="Silver";
     membershipActive=true;
     ofstream file("Customer.txt", ios::app);
@@ -124,34 +146,81 @@ void manageCustomer()
             switch(choice)
             {
                 case 1:
-                    cin.ignore();
-                    cout<<"Enter New Name: ";
-                    getline(cin, names[i]);
-                    cout<<"Enter New Mobile Number: ";
-                    cin>>mobiles[i];
-                    cin.ignore();
-                    cout<<"Enter New Joining Date: ";
-                    getline(cin, dates[i]);
-                    break;
+                  cin.ignore();
+                   cout<<"Enter New Name: ";
+                  getline(cin, names[i]);
+                  if(names[i].empty())
+                  {
+                    cout<<"Name cannot be blank!";
+                    return;
+                  }
+                  cout<<"Enter New Mobile Number: ";
+                  cin>>mobiles[i];
+                  if(mobiles[i]<=0)
+                  {
+                    cout<<"Invalid Mobile Number!";
+                    return;
+                  }
+                  cin.ignore();
+                  cout<<"Enter New Joining Date: ";
+                  getline(cin, dates[i]);
+                  if(dates[i].empty())
+                  {
+                    cout<<"Joining Date cannot be blank!";
+                    return;
+                  }
+                  break;
                 case 2:
-                    status[i]=!status[i];
+                {
+                    int statusChoice;
+                    cout<<"1. Activate Membership"<<endl;
+                    cout<<"2. Deactivate Membership"<<endl;
+                    cout<<"Enter Choice: ";
+                    cin>>statusChoice;
+                    if(statusChoice==1)
+                    {
+                      if(status[i])
+                      {
+                        cout<<"Membership is already active!"<<endl;
+                        return;
+                      }
+
+                    status[i]=true;
+                    }
+                    else if(statusChoice==2)
+                    {
+                      if(!status[i])
+                      {
+                      cout<<"Membership is already inactive!"<<endl;
+                      return;
+                      }
+                    status[i]=false;
+                    }
+                    else
+                    {
+                      cout<<"Invalid Choice!"<<endl;
+                      return;
+                    }
                     cout<<"Membership Status Changed!"<<endl;
                     break;
+                }
                 case 3:
+                {
                     int tierChoice;
                     cout<<"1. Silver"<<endl<<"2. Gold"<<endl<<"3. Platinum";
                     cout<<"Choose Tier: ";
                     cin>>tierChoice;
                     switch(tierChoice)
                     {
-                        case 1: tiers[i] = "Silver"; break;
-                        case 2: tiers[i] = "Gold"; break;
-                        case 3: tiers[i] = "Platinum"; break;
+                        case 1: tiers[i]="Silver"; break;
+                        case 2: tiers[i]="Gold"; break;
+                        case 3: tiers[i]="Platinum"; break;
                         default:
                             cout<<"Invalid Choice!"<<endl;
                             return;
                     }
                     break;
+                  }
                 default:
                     cout<<"Invalid Choice!"<<endl;
                     return;
@@ -569,7 +638,7 @@ class Purchase: public Customer{
             fin.ignore();
             getline(fin, date);
             fin>>points;
-            cout << "\nCustomer ID: "<<id<<endl;
+            cout<<"Customer ID: "<<id<<endl;
             cout<<"Purchase Date: "<<date<<endl;
             cout<<"Points Earned: "<<points<<endl;
             cout<<"----------------------"<<endl;
@@ -577,10 +646,360 @@ class Purchase: public Customer{
         fin.close();
       }
 };
+
+class Redemption : public Customer
+{
+    int rewardID, points, rewardCount;
+    int rewardIDs[100], requiredPoints[100];
+    string rewardNames[100];
+    string date, reason;
+    bool findCustomer(int id, string &tier, bool &active)
+   {
+    ifstream fin("Customer.txt");
+
+    int tempID, tempMobile;
+    string tempName, tempDate, tempTier;
+    bool tempActive;
+
+    while(fin >> tempID)
+    {
+        fin.ignore();
+        getline(fin, tempName);
+        fin >> tempMobile;
+        fin.ignore();
+        getline(fin, tempDate);
+        getline(fin, tempTier);
+        fin >> tempActive;
+        fin.ignore();
+
+        if(tempID == id)
+        {
+            tier = tempTier;
+            active = tempActive;
+            fin.close();
+            return true;
+        }
+    }
+
+    fin.close();
+    return false;
+}
+    void loadRewards()
+    {
+        ifstream fin("Rewards.txt");
+        rewardCount = 0;
+
+        if(!fin)
+        {
+            cout << "Rewards file cannot be opened!" << endl;
+            return;
+        }
+
+        fin >> rewardCount;
+
+        if(rewardCount < 0 || rewardCount > 100)
+        {
+            rewardCount = 0;
+            fin.close();
+            return;
+        }
+
+        for(int i = 0; i < rewardCount; i++)
+        {
+            fin >> rewardIDs[i];
+            fin.ignore();
+            getline(fin, rewardNames[i]);
+            fin >> requiredPoints[i];
+        }
+
+        fin.close();
+    }
+
+    int getBalance(int id)
+    {
+        ifstream fin("PointsLedger.txt");
+        int tempID, tempPoints, balance = 0;
+        string tempDate;
+
+        if(!fin)
+            return 0;
+
+        while(fin >> tempID)
+        {
+            fin.ignore();
+            getline(fin, tempDate);
+            fin >> tempPoints;
+            fin.ignore();
+
+            if(tempID == id)
+                balance += tempPoints;
+        }
+
+        fin.close();
+        return balance;
+    }
+
+    void saveLedger(int id, int pointChange, string transactionDate)
+    {
+        ofstream ledger("PointsLedger.txt", ios::app);
+
+        if(!ledger)
+        {
+            cout << "Points ledger cannot be opened!" << endl;
+            return;
+        }
+
+        ledger << id << endl;
+        ledger << transactionDate << endl;
+        ledger << pointChange << endl;
+        ledger.close();
+    }
+
+    void saveAdjustment(string type, int id, int referencePurchaseID,
+                        int pointChange, string transactionDate,
+                        string adjustmentReason)
+    {
+        ofstream fout("Adjustments.txt", ios::app);
+
+        if(!fout)
+        {
+            cout << "Adjustments file cannot be opened!" << endl;
+            return;
+        }
+
+        fout << type << endl;
+        fout << id << endl;
+        fout << referencePurchaseID << endl;
+        fout << pointChange << endl;
+        fout << transactionDate << endl;
+        fout << adjustmentReason << endl;
+        fout.close();
+    }
+
+public:
+
+    void displayRewards()
+    {
+        loadRewards();
+
+        if(rewardCount == 0)
+        {
+            cout << "No rewards available!" << endl;
+            return;
+        }
+
+        cout << "\nAvailable Rewards\n";
+
+        for(int i = 0; i < rewardCount; i++)
+        {
+            cout << "\nReward ID: " << rewardIDs[i] << endl;
+            cout << "Reward Name: " << rewardNames[i] << endl;
+            cout << "Required Points: " << requiredPoints[i] << endl;
+        }
+    }
+
+    void displayBalance()
+    {
+        cout << "Enter Customer ID: ";
+        cin >> customerID;
+
+        string tier;
+        bool active;
+
+        if(!findCustomer(customerID, tier, active))
+        {
+            cout << "Customer not found!" << endl;
+            return;
+        }
+
+        cout << "Points Balance: " << getBalance(customerID) << endl;
+    }
+
+    void redeemReward()
+    {
+        cout << "Enter Customer ID: ";
+        cin >> customerID;
+
+        string tier;
+        bool active;
+
+        if(!findCustomer(customerID, tier, active))
+        {
+            cout << "Customer not found!" << endl;
+            return;
+        }
+
+        if(!active)
+        {
+            cout << "Membership is inactive!" << endl;
+            return;
+        }
+
+        loadRewards();
+
+        if(rewardCount == 0)
+        {
+            cout << "No rewards available!" << endl;
+            return;
+        }
+
+        cout << "Enter Reward ID: ";
+        cin >> rewardID;
+
+        int index = -1;
+
+        for(int i = 0; i < rewardCount; i++)
+        {
+            if(rewardIDs[i] == rewardID)
+            {
+                index = i;
+                break;
+            }
+        }
+
+        if(index == -1)
+        {
+            cout << "Reward not found!" << endl;
+            return;
+        }
+
+        points = requiredPoints[index];
+        int balance = getBalance(customerID);
+
+        if(balance < points)
+        {
+            cout << "Insufficient points!" << endl;
+            cout << "Available Points: " << balance << endl;
+            return;
+        }
+
+        cout << "Enter Redemption Date: ";
+        cin.ignore();
+        getline(cin, date);
+
+       
+        ofstream fout("Redemption.txt", ios::app);
+        if(!fout)
+        {
+            cout << "Redemption file cannot be opened!" << endl;
+            return;
+        }
+
+        fout << customerID << endl;
+        fout << rewardID << endl;
+        fout << rewardNames[index] << endl;
+        fout << points << endl;
+        fout << date << endl;
+        fout.close();
+        saveLedger(customerID, -points, date);
+        cout << "Reward Redeemed Successfully!" << endl;
+        cout << "Points Used: " << points << endl;
+        cout << "Remaining Points: " << getBalance(customerID) << endl;
+    }
+
+    void recordAdjustment(string type, bool correction)
+    {
+        cout << "Enter Customer ID: ";
+        cin >> customerID;
+
+        string tier;
+        bool active;
+
+        if(!findCustomer(customerID, tier, active))
+        {
+            cout << "Customer not found!" << endl;
+            return;
+        }
+
+        int referencePurchaseID = 0;
+        cout << "Enter related Purchase ID (0 if not applicable): ";
+        cin >> referencePurchaseID;
+
+        cout << "Enter Points ";
+        if(correction)
+            cout << "(positive to add, negative to deduct): ";
+        else
+            cout << "to deduct: ";
+        cin >> points;
+
+        if(!correction && points <= 0)
+        {
+            cout << "Points must be positive!" << endl;
+            return;
+        }
+
+        if(correction && points == 0)
+        {
+            cout << "Correction cannot be zero!" << endl;
+            return;
+        }
+
+        int change = correction ? points : -points;
+        int balance = getBalance(customerID);
+
+        if(balance + change < 0)
+        {
+            cout << "Insufficient points for this adjustment!" << endl;
+            cout << "Available Points: " << balance << endl;
+            return;
+        }
+
+        cout << "Enter Date: ";
+        cin.ignore();
+        getline(cin, date);
+
+        cout << "Enter Reason: ";
+        getline(cin, reason);
+
+        saveLedger(customerID, change, date);
+        saveAdjustment(type, customerID, referencePurchaseID, change, date, reason);
+
+        cout << type << " recorded successfully!" << endl;
+        cout << "New Points Balance: " << getBalance(customerID) << endl;
+    }
+
+    void pointsAdjustment()
+    {
+        int choice;
+
+        cout << "\n1. Points Expiry" << endl;
+        cout << "2. Points Correction" << endl;
+        cout << "3. Points Reversal" << endl;
+        cout << "4. Refund Points" << endl;
+        cout << "Enter Choice: ";
+        cin >> choice;
+
+        switch(choice)
+        {
+            case 1:
+                recordAdjustment("Expiry", false);
+                break;
+
+            case 2:
+                recordAdjustment("Correction", true);
+                break;
+
+            case 3:
+                recordAdjustment("Reversal", false);
+                break;
+
+            case 4:
+                recordAdjustment("Refund", false);
+                break;
+
+            default:
+                cout << "Invalid Choice!" << endl;
+        }
+    }
+};
+
+
+
 int main()
 {
   Customer First;
   LoyaltyRule rule;
+  Redemption redeem;
   Purchase Product(rule);
   rule.loadRules();
   int choice;
@@ -592,7 +1011,8 @@ int main()
       cout<<"11. Add Reward"<<endl<<"12. Display Loyalty Rules"<<endl<<"13. Display Rewards"<<endl<<"14. Save Rules and Rewards"<<endl;
       cout<<"-------------Product Purchase-----------------"<<endl;
       cout<<"15. Record Purchase"<<endl<<"16. Display Purchases"<<endl<<"17. Display Points Ledger"<<endl;
-      cout<<"18. Exit"<<endl;
+      cout<<"18. Display Rewards"<<endl<<"19. Display Points Balance"<<endl<<"20. Redeem Reward"<<endl<<"21. Points Adjustment"<<endl;
+      cout<<"22. Exit"<<endl;
       do{
       cout<<"Enter choice:";
       cin>>choice;
@@ -608,6 +1028,8 @@ int main()
           First.searchCustomer();
           break;
         case 4:
+        case 5:
+        case 6:
           First.manageCustomer();
           break;
         case 7:
@@ -642,13 +1064,25 @@ int main()
           break;
         case 17:
           Product.displayPointsLedger();
-          break;       
+          break; 
         case 18:
+          redeem.displayRewards();
+          break;
+        case 19:
+          redeem.displayBalance();
+          break;
+        case 20:
+          redeem.redeemReward();
+          break;
+        case 21:
+          redeem.pointsAdjustment();
+          break;      
+        case 22:
           cout<<"Exit";
           break;  
           default:
             cout<<"Invalid Choice"<<endl; 
       }
-  }while(choice!=18);
+  }while(choice!=22);
   return 0;
 }
