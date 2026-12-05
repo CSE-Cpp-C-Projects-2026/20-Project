@@ -1003,7 +1003,7 @@ int main()
   Purchase Product(rule);
   rule.loadRules();
   int choice;
-     cout<<"-------------Customer Management------------------         "<<endl;
+     cout<<"----Customer Management----"<<endl;
       cout<<"1. Register Customer"<<endl<<"2. Display Customers"<<endl<<"3. Search Customer"<<endl<<"4. Update Customer"<<endl;
       cout<<"5. Change Membership Status"<<endl<<"6. Change Membership Tier"<<endl;
       cout<<"---------- Reward Rule Configuration --------"<<endl;
