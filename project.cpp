@@ -1273,777 +1273,227 @@ void rewardMenu() {
         } catch (exception &e) {
             cout << "Error: " << e.what() << endl;
         }
-    }
-}
 
-void recordPurchase() {
-    string pid = toUpper(getRequired("Purchase ID: ", "Purchase ID"));
-    if (findPurchase(pid) != -1) {
-        throw runtime_error("Purchase " + pid + " is already recorded. Duplicate blocked.");
-    }
-    string cid = toUpper(getRequired("Customer ID: ", "Customer ID"));
-    int ci = findCustomer(cid);
-    if (ci == -1) {
-        throw runtime_error("Customer " + cid + " not found. Purchase rejected.");
-    }
-    if (!customers[ci].isActive()) {
-        throw runtime_error("Customer " + cid + " is INACTIVE. Activate the membership first.");
-    }
-    double bill = getDouble("Bill amount: ");
-    if (bill <= 0 || bill > 10000000) {
-        throw runtime_error("Bill amount must be more than 0 and at most 10000000.");
-    }
-    double eligible = getDouble("Eligible amount (part of bill that earns points): ");
-    if (eligible < 0 || eligible > bill) {
-        throw runtime_error("Eligible amount must be between 0 and the bill amount.");
-    }
-    string date = getDate("Purchase date (YYYY-MM-DD): ");
-    cout << "1. Normal points   2. Double points offer" << endl;
-    int mode = getInt("Choose: ");
-    int (*calculate)(double, double) = NULL;        
-    if (mode == 1) calculate = normalPoints;
-    else if (mode == 2) calculate = doublePoints;
-    else throw runtime_error("Please choose 1 or 2.");
+        points = requiredPoints[index];
+        int balance = getBalance(customerID);
 
-    Tier *t = makeTier(customers[ci].getTier());    
-    int points = calculate(eligible, t->multiplier);
-    delete t;
-
-    Purchase p;
-    p.id = pid;
-    p.custId = cid;
-    p.bill = bill;
-    p.eligible = eligible;
-    p.date = date;
-    p.points = points;
-    p.refunded = 0;
-    p.pointsBack = 0;
-    p.status = "COMPLETED";
-    purchases.push_back(p);
-
-    if (points > 0) {
-        addLedger(cid, pid, "EARN", points, points, date, addDays(date, rules.expiryDays), "Purchase " + pid);
-    }
-    customers[ci] += bill;                           
-    updateTier(customers[ci]);
-    refreshPoints(cid);
-    remember("Purchase " + pid + " recorded for " + cid);
-    cout << "Purchase recorded. Points earned: " << points << ". Tier: " << customers[ci].getTier()
-         << ". Balance: " << customers[ci].getPoints() << endl;
-}
-
-void showPurchases(string from, string to, string status) {
-    int shown = 0;
-    cout << left << setw(8) << "ID" << setw(8) << "Cust" << right << setw(11) << "Bill" << setw(11) << "Eligible"
-         << "  " << left << setw(12) << "Date" << right << setw(7) << "Points" << setw(11) << "Refunded"
-         << "  " << left << "Status" << endl;
-    line();
-    for (int i = 0; i < purchases.size(); i++) {
-        if (purchases[i].date < from || purchases[i].date > to) continue;
-        if (status != "" && purchases[i].status != status) continue;
-        cout << left << setw(8) << purchases[i].id << setw(8) << purchases[i].custId << right
-             << setw(11) << purchases[i].bill << setw(11) << purchases[i].eligible << "  " << left
-             << setw(12) << purchases[i].date << right << setw(7) << purchases[i].points
-             << setw(11) << purchases[i].refunded << "  " << left << purchases[i].status << endl;
-        shown++;
-    }
-    if (shown == 0) {
-        cout << "No purchases match." << endl;
-    }
-}
-
-void filterPurchases() {
-    string from = getDate("From date (YYYY-MM-DD): ");
-    string to = getDate("To date (YYYY-MM-DD): ");
-    if (from > to) {
-        throw runtime_error("'From' date cannot be after 'To' date.");
-    }
-    string status = toUpper(getText("Status (COMPLETED/PARTIALLY_REFUNDED/REFUNDED, Enter for all): "));
-    showPurchases(from, to, status);
-}
-
-void purchaseMenu() {
-    bool back = false;
-    while (!back) {
-        try {
-            title("PURCHASES", 50);
-            cout << "1. Record purchase" << endl;
-            cout << "2. List all purchases" << endl;
-            cout << "3. Filter purchases" << endl;
-            cout << "0. Back" << endl;
-            int choice = getInt("Enter choice: ");
-            if (choice == 1) recordPurchase();
-            else if (choice == 2) showPurchases("0000-00-00", "9999-99-99", "");
-            else if (choice == 3) filterPurchases();
-            else if (choice == 0) back = true;
-            else cout << "Invalid menu option. Please choose 0 to 3." << endl;
-        } catch (exception &e) {
-            cout << "Error: " << e.what() << endl;
-        }
-    }
-}
-
-void requestRedemption() {
-    string rid = toUpper(getRequired("Redemption ID: ", "Redemption ID"));
-    if (findRedemption(rid) != -1) {
-        throw runtime_error("Redemption " + rid + " already exists. Duplicate blocked.");
-    }
-    string cid = toUpper(getRequired("Customer ID: ", "Customer ID"));
-    int ci = findCustomer(cid);
-    if (ci == -1) {
-        throw runtime_error("Customer " + cid + " not found. Redemption rejected.");
-    }
-    if (!customers[ci].isActive()) {
-        throw runtime_error("Customer " + cid + " is INACTIVE.");
-    }
-    string wid = toUpper(getRequired("Reward ID: ", "Reward ID"));
-    int ri = findReward(wid);
-    if (ri == -1) {
-        throw runtime_error("Reward " + wid + " not found. Redemption rejected.");
-    }
-    string date = getDate("Redemption date (YYYY-MM-DD): ");
-
-    // checks: stock, tier, points
-    if (rewards[ri].stock <= 0) {
-        throw runtime_error("Reward " + wid + " is out of stock.");
-    }
-    if (tierRank(customers[ci].getTier()) < tierRank(rewards[ri].minTier)) {
-        throw runtime_error("Customer tier is too low. This reward needs " + rewards[ri].minTier + ".");
-    }
-    int available = validPoints(cid, date);
-    if (available < rewards[ri].cost) {
-        throw runtime_error("Not enough valid points. Needed " + to_string(rewards[ri].cost) +
-                            ", available " + to_string(available) + ".");
-    }
-
-    
-    usePoints(cid, rewards[ri].cost, date);
-    addLedger(cid, rid, "REDEEM", -rewards[ri].cost, 0, date, date, "Redeemed " + rewards[ri].name);
-    rewards[ri].stock--;
-
-    Redemption r;
-    r.id = rid;
-    r.custId = cid;
-    r.rewardId = wid;
-    r.points = rewards[ri].cost;
-    r.date = date;
-    r.status = "PENDING";
-    redemptions.push_back(r);
-    waitingList.push(rid);                           
-    refreshPoints(cid);
-    remember("Redemption " + rid + " requested by " + cid);
-    cout << "Redemption " << rid << " is PENDING. Position in queue: " << waitingList.size()
-         << ". Points left: " << customers[ci].getPoints() << endl;
-}
-
-void processNext() {
-    if (waitingList.empty()) {
-        cout << "No pending redemptions in the queue." << endl;
-        return;
-    }
-    string rid = waitingList.front();
-    waitingList.pop();
-    int i = findRedemption(rid);
-    if (i == -1) {
-        throw runtime_error("Queue has unknown redemption " + rid);
-    }
-    if (redemptions[i].status != "PENDING") {
-        throw runtime_error("Redemption " + rid + " is already " + redemptions[i].status +
-                            ". Duplicate processing blocked.");
-    }
-    redemptions[i].status = "COMPLETED";
-    remember("Redemption " + rid + " completed");
-    cout << "Redemption " << rid << " COMPLETED (customer " << redemptions[i].custId
-         << ", reward " << redemptions[i].rewardId << ")." << endl;
-}
-
-void processAll() {
-    if (waitingList.empty()) {
-        cout << "No pending redemptions in the queue." << endl;
-        return;
-    }
-    while (!waitingList.empty()) {
-        processNext();
-    }
-}
-
-void cancelRedemption() {
-    string rid = toUpper(getRequired("Redemption ID to cancel: ", "Redemption ID"));
-    int i = findRedemption(rid);
-    if (i == -1) {
-        throw runtime_error("Redemption " + rid + " not found.");
-    }
-    if (redemptions[i].status != "PENDING") {
-        throw runtime_error("Not allowed: redemption " + rid + " is " + redemptions[i].status +
-                            ". Only PENDING can be cancelled.");
-    }
-    string date = getDate("Cancellation date (YYYY-MM-DD): ");
-    string reason = getRequired("Reason: ", "Reason");
-
-    redemptions[i].status = "CANCELLED";
-    int ri = findReward(redemptions[i].rewardId);
-    if (ri != -1) {
-        rewards[ri].stock++;                       
-    }
-    int pts = redemptions[i].points;
-    addLedger(redemptions[i].custId, rid, "REVERSAL", pts, pts, date, addDays(date, rules.expiryDays), reason);
-    queue<string> newList;
-    while (!waitingList.empty()) {
-        string x = waitingList.front();
-        waitingList.pop();
-        if (x != rid) {
-            newList.push(x);
-        }
-    }
-    waitingList = newList;
-
-    refreshPoints(redemptions[i].custId);
-    remember("Redemption " + rid + " cancelled");
-    cout << "Redemption " << rid << " cancelled. " << pts << " points returned, stock restored." << endl;
-}
-
-void showRedemptions(string status) {
-    int shown = 0;
-    cout << left << setw(8) << "ID" << setw(8) << "Cust" << setw(8) << "Reward" << right << setw(8) << "Points"
-         << "  " << left << setw(12) << "Date" << "Status" << endl;
-    line('-', 55);
-    for (int i = 0; i < redemptions.size(); i++) {
-        if (status != "" && redemptions[i].status != status) continue;
-        cout << left << setw(8) << redemptions[i].id << setw(8) << redemptions[i].custId
-             << setw(8) << redemptions[i].rewardId << right << setw(8) << redemptions[i].points
-             << "  " << left << setw(12) << redemptions[i].date << redemptions[i].status << endl;
-        shown++;
-    }
-    if (shown == 0) {
-        cout << "No redemptions match." << endl;
-    }
-}
-
-void showQueue() {
-    if (waitingList.empty()) {
-        cout << "The waiting queue is empty." << endl;
-        return;
-    }
-    queue<string> copy = waitingList;                
-    int position = 1;
-    while (!copy.empty()) {
-        cout << position << ". " << copy.front() << endl;
-        copy.pop();
-        position++;
-    }
-}
-
-void redemptionMenu() {
-    bool back = false;
-    while (!back) {
-        try {
-            title("REDEMPTION", 50);
-            cout << "1. Request redemption" << endl;
-            cout << "2. Process next waiting redemption" << endl;
-            cout << "3. Process all waiting redemptions" << endl;
-            cout << "4. Cancel pending redemption" << endl;
-            cout << "5. List redemptions" << endl;
-            cout << "6. Show waiting queue" << endl;
-            cout << "0. Back" << endl;
-            int choice = getInt("Enter choice: ");
-            if (choice == 1) requestRedemption();
-            else if (choice == 2) processNext();
-            else if (choice == 3) processAll();
-            else if (choice == 4) cancelRedemption();
-            else if (choice == 5) showRedemptions(toUpper(getText("Status (PENDING/COMPLETED/CANCELLED, Enter for all): ")));
-            else if (choice == 6) showQueue();
-            else if (choice == 0) back = true;
-            else cout << "Invalid menu option. Please choose 0 to 6." << endl;
-        } catch (exception &e) {
-            cout << "Error: " << e.what() << endl;
-        }
-    }
-}
-
-void expirePoints() {
-    string date = getDate("Expire points as on date (YYYY-MM-DD): ");
-    int lines = 0;
-    int lost = 0;
-    int old = ledger.size();                         
-    for (int i = 0; i < old; i++) {
-        if (ledger[i].left > 0 && ledger[i].expiry < date) {
-            int points = ledger[i].left;
-            string cid = ledger[i].custId;
-            string ref = ledger[i].refId;
-            ledger[i].left = 0;
-            addLedger(cid, ref, "EXPIRE", -points, 0, date, date, "Points expired");
-            lines++;
-            lost = lost + points;
-        }
-    }
-    refreshAllPoints();
-    remember("Expiry run: " + to_string(lost) + " points expired");
-    if (lines == 0) {
-        cout << "No points expire on " << date << "." << endl;
-    } else {
-        cout << lines << " ledger line(s) expired, " << lost << " points removed." << endl;
-    }
-}
-
-void correctPoints() {
-    string cid = toUpper(getRequired("Customer ID: ", "Customer ID"));
-    int ci = findCustomer(cid);
-    if (ci == -1) {
-        throw runtime_error("Customer " + cid + " not found.");
-    }
-    int pts = getInt("Points to correct (+ add, - remove): ");
-    if (pts == 0 || !between(pts, -100000, 100000)) {
-        throw runtime_error("Points must be from -100000 to 100000 and not 0.");
-    }
-    string date = getDate("Date (YYYY-MM-DD): ");
-    string reason = getRequired("Reason: ", "Reason");
-    if (pts > 0) {
-        addLedger(cid, "MANUAL", "CORRECT", pts, pts, date, addDays(date, rules.expiryDays), reason);
-    } else {
-        int need = -pts;
-        if (validPoints(cid, date) < need) {
-            throw runtime_error("Rejected: balance would go below zero (valid points: " +
-                                to_string(validPoints(cid, date)) + ").");
-        }
-        usePoints(cid, need, date);
-        addLedger(cid, "MANUAL", "CORRECT", pts, 0, date, date, reason);
-    }
-    refreshPoints(cid);
-    remember("Correction of " + to_string(pts) + " points for " + cid);
-    cout << "Correction saved. New balance: " << customers[ci].getPoints() << endl;
-}
-
-void refundPurchase() {
-    string pid = toUpper(getRequired("Purchase ID to refund: ", "Purchase ID"));
-    int pi = findPurchase(pid);
-    if (pi == -1) {
-        throw runtime_error("Purchase " + pid + " not found.");
-    }
-    if (purchases[pi].status == "REFUNDED") {
-        throw runtime_error("Purchase " + pid + " is already fully REFUNDED. Duplicate refund blocked.");
-    }
-    double outstanding = purchases[pi].bill - purchases[pi].refunded;
-    cout << "Amount still refundable: ";
-    show(outstanding);
-    cout << endl;
-    double amount = getDouble("Refund amount: ");
-    if (amount <= 0) {
-        throw runtime_error("Refund amount must be more than 0.");
-    }
-    if (amount > outstanding + 0.001) {
-        throw runtime_error("Refund amount is more than the refundable balance.");
-    }
-    string date = getDate("Refund date (YYYY-MM-DD): ");
-    string reason = getRequired("Reason: ", "Reason");
-
-    // how many points should be taken back?
-    int pointsLeft = purchases[pi].points - purchases[pi].pointsBack;
-    int want = 0;
-    if (amount >= outstanding - 0.001) {
-        want = pointsLeft;                         
-    } else {
-        want = (int)(purchases[pi].points * amount / purchases[pi].bill + 0.5);
-        if (want > pointsLeft) want = pointsLeft;
-    }
-    string cid = purchases[pi].custId;
-    int available = validPoints(cid, date);
-    int taken = want;
-    if (available < want) {
-        taken = available;                        
-    }
-    if (taken > 0) {
-        usePoints(cid, taken, date);
-        string note = reason;
-        if (taken < want) {
-            note = note + " (short by " + to_string(want - taken) + " points, already used)";
-        }
-        addLedger(cid, pid, "REFUND", -taken, 0, date, date, note);
-    }
-    purchases[pi].refunded = purchases[pi].refunded + amount;
-    purchases[pi].pointsBack = purchases[pi].pointsBack + want;
-    if (purchases[pi].bill - purchases[pi].refunded < 0.001) {
-        purchases[pi].status = "REFUNDED";
-    } else {
-        purchases[pi].status = "PARTIALLY_REFUNDED";
-    }
-    int ci = findCustomer(cid);
-    if (ci != -1) {
-        customers[ci] += -amount;                    
-        updateTier(customers[ci]);
-    }
-    refreshPoints(cid);
-    remember("Refund on " + pid);
-    cout << "Refund recorded. Points taken back: " << taken << ". Status: " << purchases[pi].status
-         << ". Refundable balance left: ";
-    show(purchases[pi].bill - purchases[pi].refunded);
-    cout << endl;
-}
-
-void showLedger() {
-    string cid = toUpper(getRequired("Customer ID: ", "Customer ID"));
-    if (findCustomer(cid) == -1) {
-        throw runtime_error("Customer " + cid + " not found.");
-    }
-    int shown = 0;
-    cout << left << setw(5) << "No" << setw(10) << "Type" << setw(8) << "Ref" << right << setw(8) << "Points"
-         << setw(8) << "Unused" << "  " << left << setw(12) << "Date" << setw(12) << "Expiry" << "Reason" << endl;
-    line();
-    for (int i = 0; i < ledger.size(); i++) {
-        if (ledger[i].custId != cid) continue;
-        cout << left << setw(5) << ledger[i].no << setw(10) << ledger[i].type << setw(8) << ledger[i].refId
-             << right << setw(8) << ledger[i].points << setw(8) << ledger[i].left << "  " << left
-             << setw(12) << ledger[i].date << setw(12) << ledger[i].expiry << ledger[i].reason << endl;
-        shown++;
-    }
-    if (shown == 0) {
-        cout << "No ledger lines for " << cid << "." << endl;
-    }
-}
-
-void adjustmentMenu() {
-    bool back = false;
-    while (!back) {
-        try {
-            title("POINTS ADJUSTMENTS", 50);
-            cout << "1. Expire old points" << endl;
-            cout << "2. Correct points manually" << endl;
-            cout << "3. Refund a purchase (full or partial)" << endl;
-            cout << "4. View customer ledger" << endl;
-            cout << "0. Back" << endl;
-            int choice = getInt("Enter choice: ");
-            if (choice == 1) expirePoints();
-            else if (choice == 2) correctPoints();
-            else if (choice == 3) refundPurchase();
-            else if (choice == 4) showLedger();
-            else if (choice == 0) back = true;
-            else cout << "Invalid menu option. Please choose 0 to 4." << endl;
-        } catch (exception &e) {
-            cout << "Error: " << e.what() << endl;
-        }
-    }
-}
-
-void balanceReport() {
-    if (customers.size() == 0) {
-        cout << "No customers registered. Nothing to report." << endl;
-        return;
-    }
-    string date = getDate("Show valid points as on date (YYYY-MM-DD): ");
-    cout << left << setw(8) << "ID" << setw(16) << "Name" << setw(8) << "Tier" << right << setw(14)
-         << "Ledger points" << setw(14) << "Valid points" << endl;
-    line('-', 60);
-    for (int i = 0; i < customers.size(); i++) {
-        cout << left << setw(8) << customers[i].getId() << setw(16) << customers[i].getName()
-             << setw(8) << customers[i].getTier() << right << setw(14) << customers[i].getPoints()
-             << setw(14) << validPoints(customers[i].getId(), date) << endl;
-    }
-}
-
-void tierReport() {
-    if (customers.size() == 0) {
-        cout << "No customers registered. Nothing to report." << endl;
-        return;
-    }
-    vector<string> allTiers;
-    for (int i = 0; i < customers.size(); i++) {
-        allTiers.push_back(customers[i].getTier());
-    }
-    map<string, int> tierCount;                      
-    for (int i = 0; i < 3; i++) {
-        tierCount[tierNames[i]] = count(allTiers.begin(), allTiers.end(), tierNames[i]);   
-    }
-    cout << "Members in each tier:" << endl;
-    for (map<string, int>::iterator it = tierCount.begin(); it != tierCount.end(); it++) {
-        cout << "  " << it->first << " : " << it->second << endl;
-    }
-    for (int t = 2; t >= 0; t--) {
-        cout << endl << tierNames[t] << " members:" << endl;
-        int shown = 0;
-        for (int i = 0; i < customers.size(); i++) {
-            if (customers[i].getTier() == tierNames[t]) {
-                cout << "  " << customers[i].getId() << "  " << customers[i].getName() << endl;
-                shown++;
-            }
-        }
-        if (shown == 0) {
-            cout << "  (none)" << endl;
-        }
-    }
-}
-
-bool spentHigher(int a, int b)
- { 
-    return customers[a].getTotalSpent() > customers[b].getTotalSpent(); 
-}
-bool pointsHigher(int a, int b) 
-{ 
-    return customers[a].getPoints() > customers[b].getPoints(); 
-}
-
-void topCustomers() {
-    if (customers.size() == 0) {
-        cout << "No customers registered. Nothing to report." << endl;
-        return;
-    }
-    cout << "1. Top by spending   2. Top by points" << endl;
-    int choice = getInt("Choose: ");
-    bool (*compare)(int, int) = NULL;               
-    if (choice == 1) compare = spentHigher;
-    else if (choice == 2) compare = pointsHigher;
-    else throw runtime_error("Please choose 1 or 2.");
-    int top = getInt("How many top customers: ");
-    if (top < 1) {
-        throw runtime_error("Number of customers must be at least 1.");
-    }
-    int n = customers.size();
-    if (top > n) {
-        top = n;
-    }
-
-    int *order = new int[n];                      
-    for (int i = 0; i < n; i++) {
-        *(order + i) = i;                         
-    }
-    for (int i = 0; i < n - 1; i++) {
-        for (int j = 0; j < n - 1 - i; j++) {
-            if (compare(*(order + j + 1), *(order + j))) {
-                int temp = *(order + j);
-                *(order + j) = *(order + j + 1);
-                *(order + j + 1) = temp;
-            }
-        }
-    }
-    cout << left << setw(6) << "Rank" << setw(8) << "ID" << setw(16) << "Name" << right << setw(12)
-         << "Spent" << setw(8) << "Points" << endl;
-    line('-', 50);
-    for (int i = 0; i < top; i++) {
-        int pos = *(order + i);
-        cout << left << setw(6) << i + 1 << setw(8) << customers[pos].getId() << setw(16)
-             << customers[pos].getName() << right << setw(12) << customers[pos].getTotalSpent()
-             << setw(8) << customers[pos].getPoints() << endl;
-    }
-    delete[] order;                                 
-    Customer best = customers[0];
-    for (int i = 1; i < customers.size(); i++) {
-        best = bigger(best, customers[i]);
-    }
-    cout << "Biggest spender: " << best.getName() << endl;
-
-    vector<int> allPoints;
-    for (int i = 0; i < customers.size(); i++) {
-        allPoints.push_back(customers[i].getPoints());
-    }
-    vector<int>::iterator highest = max_element(allPoints.begin(), allPoints.end());   // STL max_element
-    cout << "Highest points balance: " << *highest << endl;
-}
-
-void pointsReport() {
-    if (ledger.size() == 0) {
-        cout << "No ledger records yet. Nothing to report." << endl;
-        return;
-    }
-    Total<int> earned, redeemed, expired, other;    
-    int month[12][3];                                
-    for (int m = 0; m < 12; m++) {
-        for (int k = 0; k < 3; k++) {
-            month[m][k] = 0;
-        }
-    }
-    string year = getText("Year for month-wise table (press Enter to skip): ");
-    for (int i = 0; i < ledger.size(); i++) {
-        int m = stoi(ledger[i].date.substr(5, 2)) - 1;
-        bool sameYear = (year != "" && ledger[i].date.substr(0, 4) == year);
-        if (ledger[i].type == "EARN") {
-            earned.add(ledger[i].points);
-            if (sameYear)
-            {
-                month[m][0] += ledger[i].points;
-            }
-        } 
-        else if (ledger[i].type == "REDEEM") 
+        if(balance < points)
         {
-            redeemed.add(-ledger[i].points);
-            if (sameYear) 
-            {
-                month[m][1] += -ledger[i].points;
-            }
-        } 
-        else if (ledger[i].type == "EXPIRE") 
+            cout << "Insufficient points!" << endl;
+            cout << "Available Points: " << balance << endl;
+            return;
+        }
+
+        cout << "Enter Redemption Date: ";
+        cin.ignore();
+        getline(cin, date);
+
+       
+        ofstream fout("Redemption.txt", ios::app);
+        if(!fout)
         {
-            expired.add(-ledger[i].points);
-            if (sameYear) month[m][2] += -ledger[i].points;
-        } 
-        else 
+            cout << "Redemption file cannot be opened!" << endl;
+            return;
+        }
+
+        fout << customerID << endl;
+        fout << rewardID << endl;
+        fout << rewardNames[index] << endl;
+        fout << points << endl;
+        fout << date << endl;
+        fout.close();
+        saveLedger(customerID, -points, date);
+        cout << "Reward Redeemed Successfully!" << endl;
+        cout << "Points Used: " << points << endl;
+        cout << "Remaining Points: " << getBalance(customerID) << endl;
+    }
+
+    void recordAdjustment(string type, bool correction)
+    {
+        cout << "Enter Customer ID: ";
+        cin >> customerID;
+
+        string tier;
+        bool active;
+
+        if(!findCustomer(customerID, tier, active))
         {
-            other.add(ledger[i].points);           
+            cout << "Customer not found!" << endl;
+            return;
         }
-    }
-    int net = earned.getSum() - redeemed.getSum() - expired.getSum() + other.getSum();
-    int ledgerSumAll = 0;
-    for (int i = 0; i < ledger.size(); i++) {
-        ledgerSumAll = ledgerSumAll + ledger[i].points;
-    }
-    cout << "Points earned        : " << earned.getSum() << " (" << earned.getTimes() << " entries)" << endl;
-    cout << "Points redeemed      : " << redeemed.getSum() << " (" << redeemed.getTimes() << " entries)" << endl;
-    cout << "Points expired       : " << expired.getSum() << " (" << expired.getTimes() << " entries)" << endl;
-    cout << "Other adjustments    : " << other.getSum() << " (corrections, refunds, reversals)" << endl;
-    cout << "Points in circulation: " << net << endl;
-    if (net == ledgerSumAll) {
-        cout << "Check: totals agree with the ledger." << endl;
-    } else {
-        cout << "Check: WARNING, totals do not agree!" << endl;
-    }
-    if (year != "") {
-        cout << endl << "Month-wise table for " << year << ":" << endl;
-        cout << left << setw(8) << "Month" << right << setw(10) << "Earned" << setw(10) << "Redeemed"
-             << setw(10) << "Expired" << endl;
-        for (int m = 0; m < 12; m++) {
-            cout << left << setw(8) << m + 1 << right << setw(10) << month[m][0]
-                 << setw(10) << month[m][1] << setw(10) << month[m][2] << endl;
-        }
-    }
-}
 
-void redemptionReport() {
-    if (redemptions.size() == 0) {
-        cout << "No redemptions recorded. Nothing to report." << endl;
-        return;
-    }
-    map<string, int> perReward;                      
-    int pending = 0, completed = 0, cancelled = 0;
-    for (int i = 0; i < redemptions.size(); i++) {
-        if (redemptions[i].status == "CANCELLED") {
-            cancelled++;
-        } else {
-            if (redemptions[i].status == "PENDING") pending++;
-            else completed++;
-            perReward[redemptions[i].rewardId]++;
-        }
-    }
-    cout << "Pending: " << pending << "  Completed: " << completed << "  Cancelled: " << cancelled << endl;
-    cout << "Times each reward was redeemed (cancelled not counted):" << endl;
-    for (map<string, int>::iterator it = perReward.begin(); it != perReward.end(); it++) {
-        cout << "  " << it->first << " : " << it->second << endl;
-    }
-    cout << endl;
-    showRedemptions("");
-}
+        int referencePurchaseID = 0;
+        cout << "Enter related Purchase ID (0 if not applicable): ";
+        cin >> referencePurchaseID;
 
-void exceptionReport() {
-    int found = 0;
-    cout << "Pending redemptions (oldest first):" << endl;
-    queue<string> copy = waitingList;
-    while (!copy.empty()) {
-        cout << "  " << copy.front() << endl;
-        copy.pop();
-        found++;
-    }
-    cout << "Rewards with low stock (2 or less):" << endl;
-    for (int i = 0; i < rewards.size(); i++) {
-        if (rewards[i].stock <= 2) {
-            cout << "  " << rewards[i].id << " " << rewards[i].name << " - stock " << rewards[i].stock << endl;
-            found++;
-        }
-    }
-    cout << "Inactive memberships:" << endl;
-    for (int i = 0; i < customers.size(); i++) {
-        if (!customers[i].isActive()) {
-            cout << "  " << customers[i].getId() << " " << customers[i].getName() << endl;
-            found++;
-        }
-    }
-    if (found == 0) {
-        cout << "Nothing to report. No pending, low stock or inactive records." << endl;
-    }
-}
+        cout << "Enter Points ";
+        if(correction)
+            cout << "(positive to add, negative to deduct): ";
+        else
+            cout << "to deduct: ";
+        cin >> points;
 
-void recentActions() {
-    if (history.empty()) {
-        cout << "No actions yet in this session." << endl;
-        return;
-    }
-    stack<string> copy = history;                    
-    int shown = 0;
-    while (!copy.empty() && shown < 5) {
-        cout << " - " << copy.top() << endl;         
-        copy.pop();
-        shown++;
-    }
-}
+        if(!correction && points <= 0)
+        {
+            cout << "Points must be positive!" << endl;
+            return;
+        }
 
-void reportMenu() {
-    bool back = false;
-    while (!back) {
-        try {
-            title("REPORTS", 50);
-            cout << "1. Customer points balance" << endl;
-            cout << "2. Tier-wise membership" << endl;
-            cout << "3. Top customers" << endl;
-            cout << "4. Points earned / redeemed / expired" << endl;
-            cout << "5. Reward redemption report" << endl;
-            cout << "6. Exception report" << endl;
-            cout << "7. Recent actions" << endl;
-            cout << "0. Back" << endl;
-            int choice = getInt("Enter choice: ");
-            if (choice == 1) balanceReport();
-            else if (choice == 2) tierReport();
-            else if (choice == 3) topCustomers();
-            else if (choice == 4) pointsReport();
-            else if (choice == 5) redemptionReport();
-            else if (choice == 6) exceptionReport();
-            else if (choice == 7) recentActions();
-            else if (choice == 0) back = true;
-            else cout << "Invalid menu option. Please choose 0 to 7." << endl;
-        } catch (exception &e) {
-            cout << "Error: " << e.what() << endl;
+        if(correction && points == 0)
+        {
+            cout << "Correction cannot be zero!" << endl;
+            return;
+        }
+
+        int change = correction ? points : -points;
+        int balance = getBalance(customerID);
+
+        if(balance + change < 0)
+        {
+            cout<<"Insufficient points for this adjustment!"<<endl;
+            cout<<"Available Points: "<<balance<<endl;
+            return;
+        }
+
+        cout << "Enter Date: ";
+        cin.ignore();
+        getline(cin, date);
+
+        cout << "Enter Reason: ";
+        getline(cin, reason);
+
+        saveLedger(customerID, change, date);
+        saveAdjustment(type, customerID, referencePurchaseID, change, date, reason);
+
+        cout << type << " recorded successfully!" << endl;
+        cout << "New Points Balance: " << getBalance(customerID) << endl;
+    }
+
+    void pointsAdjustment()
+    {
+        int choice;
+
+        cout << "\n1. Points Expiry" << endl;
+        cout << "2. Points Correction" << endl;
+        cout << "3. Points Reversal" << endl;
+        cout << "4. Refund Points" << endl;
+        cout << "Enter Choice: ";
+        cin >> choice;
+
+        switch(choice)
+        {
+            case 1:
+                recordAdjustment("Expiry", false);
+                break;
+
+            case 2:
+                recordAdjustment("Correction", true);
+                break;
+
+            case 3:
+                recordAdjustment("Reversal", false);
+                break;
+
+            case 4:
+                recordAdjustment("Refund", false);
+                break;
+
+            default:
+                cout << "Invalid Choice!" << endl;
         }
     }
-}
+};
 
-int main() {
-    cout << fixed << setprecision(2);             
-    setDefaultRules();
-    loadAll(false);                                     
-    bool running = true;
-    while (running) {
-        try {
-            title("LOYALTY & REWARDS SYSTEM", 50);
-            cout << "1. Customers" << endl;
-            cout << "2. Reward rules" << endl;
-            cout << "3. Reward catalogue" << endl;
-            cout << "4. Purchases" << endl;
-            cout << "5. Redemption" << endl;
-            cout << "6. Points adjustments" << endl;
-            cout << "7. Reports" << endl;
-            cout << "8. Save data" << endl;
-            cout << "9. Load data" << endl;
-            cout << "10. Binary file test" << endl;
-            cout << "0. Save and exit" << endl;
-            int choice = getInt("Enter your choice: ");
-            if (choice == 1) customerMenu();
-            else if (choice == 2) rulesMenu();
-            else if (choice == 3) rewardMenu();
-            else if (choice == 4) purchaseMenu();
-            else if (choice == 5) redemptionMenu();
-            else if (choice == 6) adjustmentMenu();
-            else if (choice == 7) reportMenu();
-            else if (choice == 8) saveAll();
-            else if (choice == 9) loadAll(true);
-            else if (choice == 10) binaryTest();
-            else if (choice == 0) {
-                saveAll();
-                running = false;
-            } else {
-                cout << "Invalid menu option. Please choose 0 to 10." << endl;
-            }
-        } catch (int) {
-            cout << endl << "Input ended. Saving and exiting." << endl;
-            saveAll();
-            running = false;
-        } catch (exception &e) {
-            cout << "Error: " << e.what() << endl;
-        }
-    }
-    cout << "Thank you for using the system." << endl;
-    return 0;
+
+
+int main()
+{
+  Customer First;
+  LoyaltyRule rule;
+  Redemption redeem;
+  Purchase Product(rule);
+  rule.loadRules();
+  int choice;
+     cout<<"-------------Customer Management------------------         "<<endl;
+      cout<<"1. Register Customer"<<endl<<"2. Display Customers"<<endl<<"3. Search Customer"<<endl<<"4. Update Customer"<<endl;
+      cout<<"5. Change Membership Status"<<endl<<"6. Change Membership Tier"<<endl;
+      cout<<"---------- Reward Rule Configuration --------"<<endl;
+      cout<<"7. Set Points Rule"<<endl;cout<<"8. Set Tier Multipliers"<<endl<<"9. Set Redemption Value"<<endl<<"10. Set Expiry Period"<<endl;
+      cout<<"11. Add Reward"<<endl<<"12. Display Loyalty Rules"<<endl<<"13. Display Rewards"<<endl<<"14. Save Rules and Rewards"<<endl;
+      cout<<"-------------Product Purchase-----------------"<<endl;
+      cout<<"15. Record Purchase"<<endl<<"16. Display Purchases"<<endl<<"17. Display Points Ledger"<<endl;
+      cout<<"18. Display Rewards"<<endl<<"19. Display Points Balance"<<endl<<"20. Redeem Reward"<<endl<<"21. Points Adjustment"<<endl;
+      cout<<"22. Exit"<<endl;
+      do{
+      cout<<"Enter choice:";
+      cin>>choice;
+      switch(choice)
+      {
+        case 1:
+          First.registerCustomer();  
+          break;
+        case 2:
+          First.readCustomer();
+          break;
+        case 3:
+          First.searchCustomer();
+          break;
+        case 4:
+        case 5:
+        case 6:
+          First.manageCustomer();
+          break;
+        case 7:
+          rule.setPointsRule();
+          break;
+        case 8:
+          rule.tierMultiplier();
+          break;
+        case 9:
+          rule.redemptionValues();
+          break;
+        case 10:
+          rule.expiryPoints();
+          break;
+        case 11:
+          rule.reward();
+          break;
+        case 12:
+          rule.displayRules();
+          break;
+        case 13:
+          rule.displayRewards();
+          break;
+        case 14:
+          rule.saveRules();
+          break;
+        case 15:
+          Product.recordPurchase();
+          break;
+        case 16:
+          Product.displayPurchases();
+          break;
+        case 17:
+          Product.displayPointsLedger();
+          break; 
+        case 18:
+          redeem.displayRewards();
+          break;
+        case 19:
+          redeem.displayBalance();
+          break;
+        case 20:
+          redeem.redeemReward();
+          break;
+        case 21:
+          redeem.pointsAdjustment();
+          break;      
+        case 22:
+          cout<<"Exit";
+          break;  
+          default:
+            cout<<"Invalid Choice"<<endl; 
+      }
+  }while(choice!=22);
+  return 0;
 }
