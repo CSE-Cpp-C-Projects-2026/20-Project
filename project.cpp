@@ -10,7 +10,6 @@
 #include <stdexcept>
 using namespace std;
 
-
 string rulesFile = "rules.txt";
 string customerFile = "customers.txt";
 string rewardFile = "rewards.txt";
@@ -19,11 +18,7 @@ string redemptionFile = "redemptions.txt";
 string ledgerFile = "ledger.dat";        
 string testFile = "sample_test.dat";      
 
-// the 3 tiers are stored in an array
 string tierNames[3] = {"BRONZE", "SILVER", "GOLD"};
-
-
-
 
 struct Rules {
     double spendUnit;       
