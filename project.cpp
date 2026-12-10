@@ -836,13 +836,12 @@ void loadLedger() {
 }
 
 void loadAll(bool showMessages) {
-    try { loadRules(); } catch (exception &e) { cout << "Note: " << e.what() << endl; }
-    try { loadCustomers(); } catch (exception &e) { cout << "Note: " << e.what() << endl; }
-    try { loadRewards(); } catch (exception &e) { cout << "Note: " << e.what() << endl; }
-    try { loadPurchases(); } catch (exception &e) { cout << "Note: " << e.what() << endl; }
-    try { loadRedemptions(); } catch (exception &e) { cout << "Note: " << e.what() << endl; }
-    try { loadLedger(); } catch (exception &e) { cout << "Note: " << e.what() << endl; }
-
+    try { loadRules(); } catch (exception &e) { if (showMessages) cout << "Note: " << e.what() << endl; }
+    try { loadCustomers(); } catch (exception &e) { if (showMessages) cout << "Note: " << e.what() << endl; }
+    try { loadRewards(); } catch (exception &e) { if (showMessages) cout << "Note: " << e.what() << endl; }
+    try { loadPurchases(); } catch (exception &e) { if (showMessages) cout << "Note: " << e.what() << endl; }
+    try { loadRedemptions(); } catch (exception &e) { if (showMessages) cout << "Note: " << e.what() << endl; }
+    try { loadLedger(); } catch (exception &e) { if (showMessages) cout << "Note: " << e.what() << endl; }
     
     waitingList = queue<string>();
     for (int i = 0; i < redemptions.size(); i++) {
