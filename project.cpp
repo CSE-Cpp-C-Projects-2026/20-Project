@@ -835,7 +835,7 @@ void loadLedger() {
     ledger = temp;
 }
 
-void loadAll() {
+void loadAll(bool showMessages) {
     try { loadRules(); } catch (exception &e) { cout << "Note: " << e.what() << endl; }
     try { loadCustomers(); } catch (exception &e) { cout << "Note: " << e.what() << endl; }
     try { loadRewards(); } catch (exception &e) { cout << "Note: " << e.what() << endl; }
@@ -853,6 +853,11 @@ void loadAll() {
     refreshAllPoints();
     cout << "Loaded: " << customers.size() << " customers, " << purchases.size()
          << " purchases, " << ledger.size() << " ledger lines." << endl;
+             if (showMessages) {
+        cout << "Loaded: " << customers.size() << " customers, " << purchases.size()
+             << " purchases, " << ledger.size() << " ledger lines." << endl;
+    }
+
 }
 void binaryTest() {
     LedgerBin sample[3];
@@ -1999,7 +2004,7 @@ void reportMenu() {
 int main() {
     cout << fixed << setprecision(2);             
     setDefaultRules();
-    loadAll();                                     
+    loadAll(false);                                     
     bool running = true;
     while (running) {
         try {
@@ -2024,7 +2029,7 @@ int main() {
             else if (choice == 6) adjustmentMenu();
             else if (choice == 7) reportMenu();
             else if (choice == 8) saveAll();
-            else if (choice == 9) loadAll();
+            else if (choice == 9) loadAll(true);
             else if (choice == 10) binaryTest();
             else if (choice == 0) {
                 saveAll();
