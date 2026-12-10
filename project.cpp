@@ -10,7 +10,6 @@
 #include <stdexcept>
 using namespace std;
 
-
 string rulesFile = "rules.txt";
 string customerFile = "customers.txt";
 string rewardFile = "rewards.txt";
