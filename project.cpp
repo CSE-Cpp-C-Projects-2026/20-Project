@@ -112,52 +112,70 @@ public:
     }
 
     Customer(string i, string n, string c, string d, string t)
-        : id(i), name(n), contact(c), joinDate(d), tier(t), active(true), totalSpent(0), points(0) {
+        : id(i), 
+        name(n), 
+        contact(c), 
+        joinDate(d), 
+        tier(t), 
+        active(true), 
+        totalSpent(0), 
+        points(0) {
         count++;
     }
 
    
     Customer(const Customer &other)
-        : id(other.id), name(other.name), contact(other.contact), joinDate(other.joinDate),
-          tier(other.tier), active(other.active), totalSpent(other.totalSpent), points(other.points) {
+        : id(other.id), 
+        name(other.name), 
+        contact(other.contact), 
+        joinDate(other.joinDate),
+        tier(other.tier), 
+        active(other.active), 
+        totalSpent(other.totalSpent), 
+        points(other.points) {
     }
-
-    
     ~Customer() {
     }
-
-    static int getCount() { return count; }
-
-    string getId() { return id; }
-    string getName() { return name; }
-    string getContact() { return contact; }
-    string getJoinDate() { return joinDate; }
-    string getTier() { return tier; }
-    bool isActive() { return active; }
-    double getTotalSpent() { return totalSpent; }
-    int getPoints() { return points; }
-
-    
-    void setName(string n) { this->name = n; }
-    void setContact(string c) { this->contact = c; }
-    void setTier(string t) { this->tier = t; }
-    void setActive(bool a) { this->active = a; }
-    void setTotalSpent(double s) { this->totalSpent = s; }
-    void setPoints(int p) { this->points = p; }
-
- 
+    static int getCount() { 
+        return count; 
+    }
+    string getId() { 
+        return id; }
+    string getName() { 
+        return name; }
+    string getContact() { 
+        return contact; }
+    string getJoinDate() { 
+        return joinDate; }
+    string getTier() { 
+        return tier; }
+    bool isActive() { 
+        return active; }
+    double getTotalSpent() { 
+        return totalSpent; }
+    int getPoints() { 
+        return points; }
+    void setName(string n) { 
+        this->name = n; }
+    void setContact(string c) { 
+        this->contact = c; }
+    void setTier(string t) { 
+        this->tier = t; }
+    void setActive(bool a) { 
+        this->active = a; }
+    void setTotalSpent(double s) { 
+        this->totalSpent = s; }
+    void setPoints(int p) { 
+        this->points = p; }
     bool operator<(Customer other) {
         return totalSpent < other.totalSpent;
     }
-
-   
     void operator+=(double amount) {
         this->totalSpent = this->totalSpent + amount;
         if (this->totalSpent < 0) {
             this->totalSpent = 0;
         }
     }
-
     friend void printCustomer(Customer c);
 };
 
@@ -263,7 +281,6 @@ void line(char c = '-', int n = 70) {
     cout << endl;
 }
 
-
 void title(string text) {
     line('=');
     cout << "  " << text << endl;
@@ -317,6 +334,36 @@ bool allDigits(string s) {
             return false;
         }
     }
+    return true;
+}
+
+bool validCustomerID(string id) {
+    if (id == "") {
+        return false;
+    }
+
+    for (int i = 0; i < id.length(); i++) {
+        if (id[i] < '0' || id[i] > '9') {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+bool validName(string name) {
+    if (name == "") {
+        return false;
+    }
+
+    for (int i = 0; i < name.length(); i++) {
+        if (!((name[i] >= 'A' && name[i] <= 'Z') ||
+              (name[i] >= 'a' && name[i] <= 'z') ||
+              name[i] == ' ')) {
+            return false;
+        }
+    }
+
     return true;
 }
 
@@ -387,7 +434,6 @@ string getText(string message) {
     return trim(s);
 }
 
-// text that cannot be empty and cannot have the | symbol
 string getRequired(string message, string field) {
     string s = getText(message);
     if (s == "") {
@@ -663,7 +709,6 @@ void saveRedemptions() {
     }
 }
 
-// the ledger is saved in a BINARY file
 void saveLedger() {
     ofstream fout(ledgerFile.c_str(), ios::binary);
     if (!fout) throw runtime_error("Cannot open " + ledgerFile + " for writing.");
@@ -959,6 +1004,7 @@ void showOneCustomer(Customer c) {
     Tier *t = makeTier(c.getTier());           
     line();
     cout << "ID            : " << c.getId() << endl;
+    string id = getRequired("Customer ID: ", "Customer ID");
     cout << "Name          : " << c.getName() << endl;
     cout << "Contact       : " << c.getContact() << endl;
     cout << "Joining date  : " << c.getJoinDate() << endl;
@@ -977,7 +1023,13 @@ void registerCustomer() {
     if (findCustomer(id) != -1) {
         throw runtime_error("Customer ID " + id + " already exists. Duplicate rejected.");
     }
+    if (!validCustomerID(id)) {
+        throw runtime_error("Customer ID must contain only numbers.");
+    }
     string name = getRequired("Name: ", "Name");
+    if (!validName(name)) {
+        throw runtime_error("Name must contain only alphabets and spaces.");
+    }
     string contact = getRequired("Contact (10 digit mobile): ", "Contact");
     if (!allDigits(contact) || contact.size() != 10) {
         throw runtime_error("Contact must be exactly 10 digits.");
@@ -1002,6 +1054,9 @@ void searchCustomer() {
     int choice = getInt("Choose: ");
     if (choice == 1) {
         string id = toUpper(getRequired("Enter customer ID: ", "Customer ID"));
+    if (!validCustomerID(id)) {
+        throw runtime_error("Customer ID must contain only numbers.");
+    }
         int i = findCustomer(id);
         if (i == -1) {
             cout << "Customer " << id << " was not found." << endl;
@@ -1032,6 +1087,9 @@ void updateCustomer() {
         throw runtime_error("Customer " + id + " not found.");
     }
     string name = getText("New name (press Enter to keep '" + customers[i].getName() + "'): ");
+    if (name != "" && !validName(name)) {
+        throw runtime_error("Name must contain only alphabets and spaces.");
+    }
     string contact = getText("New contact (press Enter to keep '" + customers[i].getContact() + "'): ");
     if (name.find('|') != string::npos) {
         throw runtime_error("Name cannot contain the | symbol.");
