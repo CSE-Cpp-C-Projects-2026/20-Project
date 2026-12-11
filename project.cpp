@@ -1866,7 +1866,6 @@ void topCustomers() {
     if (top > n) {
         top = n;
     }
-
     int *order = new int[n];                         
     for (int i = 0; i < n; i++) {
         *(order + i) = i;                            
